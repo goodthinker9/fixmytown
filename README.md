@@ -26,7 +26,7 @@ A civic issue reporting platform where residents report broken water points, pow
 | --- | --- |
 | ![Multi-step report wizard with photo upload](docs/screenshots/new-report.png) | ![Report detail page with photo, status history and upvotes](docs/screenshots/report-detail.png) |
 
-![Admin dashboard with statistics, charts and the AI weekly summary](docs/screenshots/dashboard.png)
+![Resident dashboard with stats, status filters and the user's own reports](docs/screenshots/dashboard.png)
 
 ![FixMyTown on a mobile screen](docs/screenshots/mobile.png)
 
@@ -110,7 +110,7 @@ The client is a single-page app with no server of its own. The API holds every s
 ## Key technical decisions
 
 - **Transactions around multi-step writes.** Creating a report inserts the row and its first `status_history` entry in one transaction; a status update locks the row with `SELECT … FOR UPDATE` before writing, so two admins cannot produce contradictory history; upvote toggling locks the report row so `upvote_count` cannot drift under concurrent clicks. The composite primary key on `upvotes` is the hard backstop against double voting.
-- **A bounding box in SQL, then haversine in JavaScript.** Duplicate detection narrows candidates with an indexed `between` range of roughly 200 m, then confirms the distance precisely with haversine and keeps only matches inside the radius. This avoids a full-table distance scan without trusting an approximation. Bounds are computed in JavaScript because passing them as typed parameters avoids PostgreSQL's "operator is not unique" error on arithmetic over untyped placeholders.
+- **A bounding box in SQL, then haversine in JavaScript.** Duplicate detection narrows candidates with a cheap `BETWEEN` filter on latitude and longitude, together with the category, status and 30-day filters, and then confirms the distance precisely with haversine, keeping only matches inside the radius. Bounds are computed in JavaScript because passing them as typed parameters avoids PostgreSQL's "operator is not unique" error on arithmetic over untyped placeholders.
 - **Images are normalised before storage.** `sharp` decodes the upload, applies the EXIF orientation, strips all metadata (including GPS coordinates, a real privacy risk for photos taken at home), caps the longest side at 1600 px without upscaling, and converts to WebP at quality 80. Uploads are held in memory with a 5 MB limit and a JPEG/PNG/WebP filter.
 - **Layered rate limits.** A global 300 requests per 15 minutes per IP, 20 auth attempts per 15 minutes, 10 reports per hour per user, and 10 AI requests per 10 minutes. The limits are separated because the cost and abuse profile of each route group is different.
 - **An explicit CORS allowlist.** `CORS_ORIGIN` is a comma-separated list, and any other origin gets a JSON `403` from the central error handler rather than a plain-text CORS failure. Requests without an origin (curl, server-to-server) are allowed.
@@ -146,7 +146,7 @@ All endpoints are under `/api`. "Auth" means a valid `Authorization: Bearer <tok
 1. **Clone and install**
 
    ```bash
-   git clone https://github.com/your-username/fixmytown.git
+   git clone https://github.com/goodthinker9/fixmytown.git
    cd fixmytown
    cd server && npm install
    cd ../client && npm install
@@ -163,7 +163,7 @@ All endpoints are under `/api`. "Auth" means a valid `Authorization: Bearer <tok
 
 3. **Create the database**
 
-   Open `server/db/schema.sql`, paste the whole file into the Supabase SQL Editor and run it. It creates the enums, tables, indexes and trigger, and seeds a few sample users and reports. The script drops existing objects first, so only run it once on a fresh project.
+   Open `server/db/schema.sql`, paste the whole file into the Supabase SQL Editor and run it. It creates the enums, tables, indexes and trigger, and seeds a few sample users and reports. Run it once on a fresh project; running it twice fails because the objects already exist.
 
 4. **Create the storage bucket**
 
@@ -253,7 +253,7 @@ What is covered:
 
 **Built by Kalid**
 
-- GitHub: [your-github-username](https://github.com/your-github-username)
+- GitHub: [goodthinker9](https://github.com/goodthinker9)
 - LinkedIn: [your-linkedin-profile](https://www.linkedin.com/in/your-linkedin-profile)
 
 ## License

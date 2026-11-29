@@ -254,7 +254,7 @@ What is covered:
 **Built by Kalid**
 
 - GitHub: [goodthinker9](https://github.com/goodthinker9)
-- LinkedIn: [your-linkedin-profile](https://www.linkedin.com/in/your-linkedin-profile)
+- LinkedIn: [kalidmohammeddev](https://www.linkedin.com/in/kalidmohammeddev)
 
 ## License
 

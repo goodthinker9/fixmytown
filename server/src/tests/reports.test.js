@@ -335,6 +335,54 @@ describe('GET /api/reports — proximity search', () => {
       expect(dists[i]).toBeGreaterThanOrEqual(dists[i - 1]);
     }
 
+  });
+
+  it('caps radius_km at 50 — returns 422 if radius_km > 50', async () => {
+    const res = await request(app).get(
+      '/api/reports?lat=-1.62&lng=6.67&radius_km=100'
+    );
+    expect(res.status).toBe(422);
+    expect(res.body.details[0].field).toBe('radius_km');
+  });
+
+  it('returns 422 when only lat is supplied without lng', async () => {
+    const res = await request(app).get('/api/reports?lat=-1.62');
+    expect(res.status).toBe(422);
+  });
+
+  it('returns 422 when only lng is supplied without lat', async () => {
+    const res = await request(app).get('/api/reports?lng=6.67');
+    expect(res.status).toBe(422);
+  });
+
+  it('returns 422 for sort=distance without coordinates', async () => {
+    // sort=distance is valid as a string but distance ordering silently falls
+    // back to newest when no coords — however the schema itself should not
+    // reject it, so this should be 200, not 422.
+    const res = await request(app).get('/api/reports?sort=distance');
+    expect(res.status).toBe(200);
+    // No distance_km field when no coords.
+    res.body.reports.forEach((r) => {
+      expect(r.distance_km).toBeUndefined();
+    });
+  });
+
+  it('returns 422 for radius_km=0 (non-positive)', async () => {
+    const res = await request(app).get(
+      '/api/reports?lat=-1.62&lng=6.67&radius_km=0'
+    );
+    expect(res.status).toBe(422);
+    expect(res.body.details[0].field).toBe('radius_km');
+  });
+
+  it('returns 422 for radius_km with a string value', async () => {
+    const res = await request(app).get(
+      '/api/reports?lat=-1.62&lng=6.67&radius_km=far'
+    );
+    expect(res.status).toBe(422);
+  });
+});
+
 // ── authRequired: user existence on writes, stateless on reads ──────────────────
 describe('authRequired: user existence on writes, stateless on reads', () => {
   it('POST /api/reports returns 401 when the token user was deleted', async () => {
@@ -421,52 +469,5 @@ describe('authRequired: user existence on writes, stateless on reads', () => {
 
     expect(res.status).toBe(200);
     expect(Array.isArray(res.body.reports)).toBe(true);
-  });
-});
-  });
-
-  it('caps radius_km at 50 — returns 422 if radius_km > 50', async () => {
-    const res = await request(app).get(
-      '/api/reports?lat=-1.62&lng=6.67&radius_km=100'
-    );
-    expect(res.status).toBe(422);
-    expect(res.body.details[0].field).toBe('radius_km');
-  });
-
-  it('returns 422 when only lat is supplied without lng', async () => {
-    const res = await request(app).get('/api/reports?lat=-1.62');
-    expect(res.status).toBe(422);
-  });
-
-  it('returns 422 when only lng is supplied without lat', async () => {
-    const res = await request(app).get('/api/reports?lng=6.67');
-    expect(res.status).toBe(422);
-  });
-
-  it('returns 422 for sort=distance without coordinates', async () => {
-    // sort=distance is valid as a string but distance ordering silently falls
-    // back to newest when no coords — however the schema itself should not
-    // reject it, so this should be 200, not 422.
-    const res = await request(app).get('/api/reports?sort=distance');
-    expect(res.status).toBe(200);
-    // No distance_km field when no coords.
-    res.body.reports.forEach((r) => {
-      expect(r.distance_km).toBeUndefined();
-    });
-  });
-
-  it('returns 422 for radius_km=0 (non-positive)', async () => {
-    const res = await request(app).get(
-      '/api/reports?lat=-1.62&lng=6.67&radius_km=0'
-    );
-    expect(res.status).toBe(422);
-    expect(res.body.details[0].field).toBe('radius_km');
-  });
-
-  it('returns 422 for radius_km with a string value', async () => {
-    const res = await request(app).get(
-      '/api/reports?lat=-1.62&lng=6.67&radius_km=far'
-    );
-    expect(res.status).toBe(422);
   });
 });

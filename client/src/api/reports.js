@@ -9,6 +9,7 @@ export async function listReports(params = {}) {
   if (params.category)   query.category   = params.category;
   if (params.status)     query.status     = params.status;
   if (params.search)     query.search     = params.search;
+  if (params.user_id)    query.user_id    = params.user_id;
   if (params.sort)       query.sort       = params.sort;
   if (params.page)       query.page       = params.page;
   if (params.limit)      query.limit      = params.limit;

@@ -1,0 +1,284 @@
+/* =====================================================================
+   Dashboard page — user's own reports.
+   All colours come from theme.css tokens; classes are prefixed db- / db__.
+   ===================================================================== */
+
+.db { padding-bottom: var(--space-8); }
+
+/* ── Banner ─────────────────────────────────────────────────────────── */
+.db-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  background: linear-gradient(135deg, var(--ink-900) 0%, var(--primary-600) 100%);
+  border-radius: 16px;
+  padding: var(--space-6);
+  margin-bottom: var(--space-6);
+  color: #fff;
+}
+
+.db-banner__text { min-width: 0; }
+
+.db-banner__label {
+  display: block;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--primary-200);
+  margin-bottom: var(--space-1);
+}
+
+.db-banner__title {
+  font-size: var(--text-3xl);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #fff;
+  margin: 0;
+}
+
+.db-banner__sub {
+  margin: var(--space-1) 0 0;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: var(--text-sm);
+}
+
+.db-banner__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  background: var(--accent-500);
+  color: #fff;
+  border-radius: var(--radius);
+  padding: 0.55rem 1rem;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  min-height: 44px;
+  white-space: nowrap;
+  transition: background 0.12s;
+}
+.db-banner__cta:hover { background: var(--accent-600); color: #fff; text-decoration: none; }
+
+/* ── Stats ──────────────────────────────────────────────────────────── */
+.db-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+.db-stat {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: var(--space-4);
+}
+
+.db-stat__icon {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.db-stat__icon--blue   { background: var(--primary-100); color: var(--primary-700); }
+.db-stat__icon--amber  { background: var(--amber-100);   color: var(--amber-700); }
+.db-stat__icon--green  { background: var(--green-100);   color: var(--green-700); }
+.db-stat__icon--accent { background: #ffedd5;            color: var(--accent-700); }
+
+.db-stat__value {
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--ink-900);
+  font-variant-numeric: tabular-nums;
+}
+
+.db-stat__label {
+  font-size: var(--text-xs);
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+/* ── Section + tabs ─────────────────────────────────────────────────── */
+.db-section-title {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--ink-900);
+  margin: 0 0 var(--space-3);
+}
+
+.db-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.db-tab {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  padding: 0.4rem 0.9rem;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--neutral-600);
+  cursor: pointer;
+  min-height: 36px;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+.db-tab:hover { background: var(--primary-50); color: var(--primary-700); }
+.db-tab--active {
+  background: var(--primary-600);
+  border-color: var(--primary-600);
+  color: #fff;
+}
+.db-tab--active:hover { background: var(--primary-700); color: #fff; }
+
+.db-empty-filter {
+  margin: 0;
+  padding: var(--space-5) var(--space-4);
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-lg);
+}
+
+/* ── Report cards ───────────────────────────────────────────────────── */
+.db-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.db-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  color: var(--text);
+  transition: border-color 0.12s, box-shadow 0.12s;
+}
+.db-card:hover {
+  text-decoration: none;
+  border-color: var(--primary-200);
+  box-shadow: var(--shadow);
+}
+
+.db-card__thumb {
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--primary-50);
+  color: var(--primary-700);
+  border: 1px solid var(--primary-100);
+}
+
+.db-card__img {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  display: block;
+}
+
+.db-card__body { flex: 1; min-width: 0; }
+
+.db-card__title {
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--ink-900);
+  margin: 0 0 0.2rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.db-card:hover .db-card__title { color: var(--primary-700); }
+
+.db-card__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.db-card__cat {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  text-transform: capitalize;
+  font-weight: 600;
+  color: var(--neutral-600);
+}
+
+.db-card__coords { font-variant-numeric: tabular-nums; }
+.db-card__time { white-space: nowrap; }
+
+.db-card__side {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-shrink: 0;
+  margin-left: auto;
+}
+.db-card__side .badge { margin-bottom: 0; }
+
+.db-card__votes {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--primary-700);
+  background: var(--primary-50);
+  border: 1px solid var(--primary-100);
+  border-radius: var(--radius-full);
+  padding: 0.2rem 0.55rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Responsive ─────────────────────────────────────────────────────── */
+@media (max-width: 760px) {
+  .db-stats { grid-template-columns: repeat(2, 1fr); }
+  .db-banner { padding: var(--space-5); border-radius: 14px; }
+  .db-banner__title { font-size: var(--text-2xl); }
+}
+
+@media (max-width: 560px) {
+  .db-card {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    row-gap: var(--space-2);
+  }
+  .db-card__body { flex: 1 1 calc(100% - 64px - var(--space-4)); }
+  .db-card__side {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+    margin-left: 0;
+    padding-left: calc(64px + var(--space-4));
+  }
+  .db-banner__cta { width: 100%; justify-content: center; }
+}

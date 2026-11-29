@@ -1,0 +1,24 @@
+/* =====================================================================
+   Admin page polish — loaded after styles.css so these rules win.
+   ===================================================================== */
+
+.admin .summary-card,
+.admin .chart-card {
+  border-radius: 16px;
+  box-shadow: none;
+}
+
+.admin h1,
+.summary-card__value {
+  color: var(--ink-900);
+  font-weight: 800;
+}
+
+.admin .reports-table th {
+  background: var(--primary-50);
+  color: var(--primary-700);
+}
+
+.admin .reports-table tbody tr:hover {
+  background: var(--primary-50);
+}

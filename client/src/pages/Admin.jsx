@@ -1,3 +1,4 @@
+import '../admin.css';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ClipboardList, Wrench, CheckCircle, Timer, Sparkles } from 'lucide-react';

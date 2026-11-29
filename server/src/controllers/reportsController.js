@@ -194,7 +194,7 @@ const createReport = asyncHandler(async (req, res, next) => {
 
 // ── GET /api/reports ─────────────────────────────────────────────────────────
 const listReports = asyncHandler(async (req, res, _next) => {
-  const { category, status, search, sort, page, limit, lat, lng, radius_km } = req.validated.query;
+  const { category, status, search, user_id, sort, page, limit, lat, lng, radius_km } = req.validated.query;
 
   const hasProximity = lat !== undefined && lng !== undefined;
 
@@ -204,6 +204,7 @@ const listReports = asyncHandler(async (req, res, _next) => {
 
     if (category) { fp.push(category); filters.push(`category = $${fp.length}`); }
     if (status)   { fp.push(status);   filters.push(`status = $${fp.length}`); }
+    if (user_id)  { fp.push(user_id);  filters.push(`user_id = $${fp.length}`); }
     if (search) {
       const esc = search.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_');
       fp.push(`%${esc}%`);
@@ -235,6 +236,7 @@ const listReports = asyncHandler(async (req, res, _next) => {
 
   if (category) { ep.push(category); ef.push(`category = $${pp.length + ep.length}`); }
   if (status)   { ep.push(status);   ef.push(`status = $${pp.length + ep.length}`); }
+  if (user_id)  { ep.push(user_id);  ef.push(`r.user_id = $${pp.length + ep.length}`); }
   if (search) {
     const esc = search.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_');
     ep.push(`%${esc}%`);

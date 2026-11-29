@@ -225,7 +225,7 @@ cd server
 npm test
 ```
 
-The suite has **45 tests** across two files (`src/tests/auth.test.js` and `src/tests/reports.test.js`), run with Jest and Supertest against the real Express app. Tests execute against a live PostgreSQL database (your `DATABASE_URL`), which is deliberate: it proves the SQL and constraints actually work rather than testing against a mock. Every run creates users prefixed with `jest_test_` and cleans them up in `afterAll`. Supabase Storage is mocked, so no images are uploaded during tests.
+The suite has **48 tests** across two files (`src/tests/auth.test.js` and `src/tests/reports.test.js`), run with Jest and Supertest against the real Express app. Tests execute against a live PostgreSQL database (your `DATABASE_URL`), which is deliberate: it proves the SQL and constraints actually work rather than testing against a mock. Every run creates users prefixed with `jest_test_` and cleans them up in `afterAll`. Supabase Storage is mocked, so no images are uploaded during tests.
 
 What is covered:
 

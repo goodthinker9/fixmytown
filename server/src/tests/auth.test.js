@@ -4,6 +4,21 @@ const request = require('supertest');
 const app = require('../app');
 const { cleanupTestData, closePool } = require('./helpers/db');
 
+// Mock storage so uploads don't hit Supabase in tests (same mock as reports.test.js).
+jest.mock('../utils/storage', () => ({
+  uploadReportImage: jest.fn(() => ({
+    publicUrl: 'https://example.com/storage/fake.webp',
+    storagePath: 'fake.webp',
+  })),
+  deleteReportImage: jest.fn(),
+}));
+
+// Minimal valid 1×1 PNG so sharp can process it in createReport.
+const TEST_IMAGE = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64'
+);
+
 const SUFFIX = Date.now();
 const EMAIL = `jest_test_auth_${SUFFIX}@test.com`;
 const PASSWORD = 'testpass123'; // 9 chars — satisfies the new min-8 rule
@@ -199,7 +214,8 @@ describe('AI graceful fallback', () => {
       .field('description', 'This description is definitely long enough to pass validation')
       .field('category', 'other')     // 'other' category so we can verify no AI override
       .field('latitude', '-1.629')
-      .field('longitude', '6.670');
+      .field('longitude', '6.670')
+      .attach('image', TEST_IMAGE, 'test.png'); // POST /api/reports requires a photo
 
     expect(res.status).toBe(201);
     // Report saves with the user's original category (AI fallback returned null category).

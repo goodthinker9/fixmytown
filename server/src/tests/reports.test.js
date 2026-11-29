@@ -5,6 +5,17 @@ const { cleanupTestData, closePool } = require('./helpers/db');
 const { pool } = require('../config/db');
 const { deleteReportImage } = require('../utils/storage');
 
+// The transaction helper is wrapped (not replaced) so one test can run the
+// transaction body against a client whose INSERT fails. Spying on pool.connect
+// is not an option here: pg's Pool.query() also goes through connect(), so the
+// spy would intercept the auth middleware's SELECT and hang the request.
+jest.mock('../utils/withTransaction', () => {
+  const actual = jest.requireActual('../utils/withTransaction');
+  return jest.fn(actual);
+});
+
+const withTransaction = require('../utils/withTransaction');
+
 const SUFFIX = Date.now();
 const EMAIL = `jest_test_reports_${SUFFIX}@test.com`;
 const PASSWORD = 'testpass123'; // 9 chars — satisfies min-8
@@ -181,10 +192,26 @@ describe('POST /api/reports', () => {
       password: 'testpass123',
     });
     const cleanupToken = login.body.token;
-    const cleanupUserId = login.body.user.id;
 
-    // Delete the user so the FK constraint on reports.user_id fails at insert.
-    await pool.query('delete from users where id = $1', [cleanupUserId]);
+    // This test used to delete the user so the reports.user_id FK would fail at
+    // insert. That no longer works: authRequired now looks the token's user up
+    // on writes, so a deleted user gets 401 before the controller (and before
+    // the image is uploaded) ever runs — the FK failure never happens.
+    // Instead the request runs normally and only the transaction's INSERT
+    // fails, which is exactly the case createReport's compensating cleanup
+    // exists for.
+    const insertFailingClient = {
+      query: jest.fn(async (text) => {
+        if (/^\s*insert\s+into\s+reports/i.test(text)) {
+          throw new Error('simulated reports insert failure');
+        }
+        return { rows: [], rowCount: 0 }; // BEGIN / ROLLBACK
+      }),
+    };
+
+    // Run this one transaction body against the failing client; every other
+    // test (and every later request) keeps the real implementation.
+    withTransaction.mockImplementationOnce((fn) => fn(insertFailingClient));
 
     // Reset the delete mock so we only count calls from this test.
     deleteReportImage.mockClear();
@@ -198,6 +225,9 @@ describe('POST /api/reports', () => {
       .field('latitude', '-1.629')
       .field('longitude', '6.670')
       .attach('image', TEST_IMAGE, 'test.png');
+
+    // The image was uploaded, then the INSERT threw → 500.
+    expect(insertFailingClient.query).toHaveBeenCalled();
 
     // Insert failure → 500
     expect(res.status).toBe(500);

@@ -90,6 +90,32 @@ describe('GET /api/reports', () => {
     expect(res.status).toBe(200);
     expect(Array.isArray(res.body.reports)).toBe(true);
   });
+
+  it('sorts by priority with sort=priority (high before low)', async () => {
+    // Inserted directly so the low-priority report is the NEWER one: only the
+    // priority ordering can put the high-priority report first.
+    const user = await pool.query('select id from users where email = $1', [EMAIL]);
+    const userId = user.rows[0].id;
+
+    const high = await pool.query(
+      `insert into reports (user_id, title, description, category, latitude, longitude, priority, created_at)
+       values ($1, 'High priority report', 'High priority report description', 'roads', -1.6292, 6.6705, 'high', now() - interval '1 hour')
+       returning id`,
+      [userId]
+    );
+    await pool.query(
+      `insert into reports (user_id, title, description, category, latitude, longitude, priority, created_at)
+       values ($1, 'Low priority report', 'Low priority report description', 'roads', -1.6292, 6.6705, 'low', now())
+       returning id`,
+      [userId]
+    );
+
+    const res = await request(app).get(`/api/reports?user_id=${userId}&sort=priority`);
+    expect(res.status).toBe(200);
+    expect(res.body.reports[0].id).toBe(high.rows[0].id);
+    expect(res.body.reports[0].priority).toBe('high');
+    // cleanupTestData() in afterAll removes these through the user cascade.
+  });
 });
 
 // ── POST /api/reports ─────────────────────────────────────────────────────────

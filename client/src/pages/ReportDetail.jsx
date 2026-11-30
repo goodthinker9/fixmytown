@@ -8,6 +8,7 @@ import {
 import '../utils/leafletIcons.js';
 import '../reportdetail.css';
 import StatusBadge from '../components/StatusBadge.jsx';
+import PriorityBadge from '../components/PriorityBadge.jsx';
 import { CategoryIcon } from '../utils/categoryIcons.jsx';
 import { getReport, toggleUpvote, deleteReport } from '../api/reports.js';
 import { relativeTime } from '../utils/relativeTime.js';
@@ -154,6 +155,7 @@ export default function ReportDetail() {
               <CategoryIcon category={report.category} size={13} />
               {report.category}
             </span>
+            <PriorityBadge priority={report.priority} />
           </div>
 
           <h1 className="rd__title">{report.title}</h1>

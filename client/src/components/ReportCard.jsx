@@ -14,6 +14,7 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { ThumbsUp, Navigation2 } from 'lucide-react';
 import StatusBadge from './StatusBadge.jsx';
+import PriorityBadge from './PriorityBadge.jsx';
 import { CategoryIcon } from '../utils/categoryIcons.jsx';
 import { relativeTime } from '../utils/relativeTime.js';
 
@@ -76,6 +77,7 @@ export default function ReportCard({ report, isActive, onClick }) {
       <div className="report-card__body">
         <div className="report-card__top-row">
           <StatusBadge status={report.status} />
+          <PriorityBadge priority={report.priority} />
           <span className="chip chip--upvote" aria-label={`${report.upvote_count} upvote${report.upvote_count !== 1 ? 's' : ''}`}>
             <ThumbsUp size={11} aria-hidden="true" />
             {report.upvote_count}

@@ -67,6 +67,7 @@ export default function ReportFilters({
           <option value="newest">Newest first</option>
           <option value="top">Most upvoted</option>
           {showDistanceSort && <option value="distance">Nearest first</option>}
+          <option value="priority">Most urgent</option>
         </select>
 
         {hasFilters && (

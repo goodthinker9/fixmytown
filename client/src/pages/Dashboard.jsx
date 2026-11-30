@@ -9,6 +9,7 @@ import { listReports } from '../api/reports.js';
 import { relativeTime } from '../utils/relativeTime.js';
 import { CategoryIcon } from '../utils/categoryIcons.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
+import PriorityBadge from '../components/PriorityBadge.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 
 const FILTERS = [
@@ -180,6 +181,7 @@ export default function Dashboard() {
 
                   <div className="db-card__side">
                     <StatusBadge status={r.status} />
+                    <PriorityBadge priority={r.priority} />
                     <span
                       className="db-card__votes"
                       aria-label={`${r.upvote_count} upvote${r.upvote_count !== 1 ? 's' : ''}`}

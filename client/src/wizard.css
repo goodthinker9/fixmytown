@@ -42,5 +42,15 @@
   .wizard-map { height: 280px; }
 }
 
+/* AI review notice on the success screen */
+.wiz-ai-card {
+  text-align: left; max-width: 420px; margin: 0 auto var(--space-4);
+  padding: 12px 14px; border-radius: 14px;
+  background: var(--primary-50, #f0fdfa); border: 1px solid var(--primary-100, #ccfbf1);
+}
+.wiz-ai-card__title { margin: 0 0 6px; font-size: var(--text-sm); font-weight: 700; color: var(--primary-700, #115e59); }
+.wiz-ai-card__row { display: flex; align-items: center; gap: var(--space-2, 8px); margin: 0; font-size: var(--text-sm); color: var(--ink-900, #042f2e); flex-wrap: wrap; }
+.wiz-ai-card__row + .wiz-ai-card__row { margin-top: 4px; }
+
 /* search icon was invisible on the white card */
 .wizard-page .geocoder__icon { color: var(--muted, #64748b); }

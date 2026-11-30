@@ -212,7 +212,14 @@ const listReports = asyncHandler(async (req, res, _next) => {
     }
 
     const where   = filters.length ? `where ${filters.join(' and ')}` : '';
-    const orderBy = sort === 'top' ? 'upvote_count desc, created_at desc' : 'created_at desc';
+    // 'priority' is only a whitelisted enum value; the CASE expression itself
+    // is a constant SQL fragment, so no user input reaches the query string.
+    const orderBy =
+      sort === 'top'
+        ? 'upvote_count desc, created_at desc'
+        : sort === 'priority'
+          ? "(case priority when 'high' then 0 when 'medium' then 1 else 2 end), created_at desc"
+          : 'created_at desc';
     const offset  = (page - 1) * limit;
 
     const count  = await query(`select count(*)::int as total from reports ${where}`, fp);
@@ -244,7 +251,15 @@ const listReports = asyncHandler(async (req, res, _next) => {
   }
 
   const ew      = ef.length ? `and ${ef.join(' and ')}` : '';
-  const orderBy = sort === 'distance' ? 'distance_km asc' : sort === 'top' ? 'upvote_count desc, created_at desc' : 'created_at desc';
+  // Same whitelist as the non-proximity path, using the `r` table alias.
+  const orderBy =
+    sort === 'distance'
+      ? 'distance_km asc'
+      : sort === 'top'
+        ? 'upvote_count desc, created_at desc'
+        : sort === 'priority'
+          ? "(case r.priority when 'high' then 0 when 'medium' then 1 else 2 end), r.created_at desc"
+          : 'created_at desc';
   const offset  = (page - 1) * limit;
   const ap      = [...pp, ...ep];
 

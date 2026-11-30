@@ -43,7 +43,7 @@ const listReportsSchema = z.object({
   user_id: z.string().uuid().optional(),
   // sort now also accepts 'distance' — only meaningful when lat+lng are provided;
   // the controller falls back to 'newest' when no coordinates are given.
-  sort: z.enum(['newest', 'top', 'distance']).optional().default('newest'),
+  sort: z.enum(['newest', 'top', 'distance', 'priority']).optional().default('newest'),
   page: z.coerce.number().int().min(1).optional().default(1),
   limit: z.coerce.number().int().min(1).max(50).optional().default(20),
 

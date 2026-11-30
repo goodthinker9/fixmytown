@@ -27,6 +27,7 @@ import { CATEGORY_ICONS } from '../utils/categoryIcons.jsx';
 import { useNominatim } from '../hooks/useNominatim.js';
 import { useDebounce } from '../hooks/useDebounce.js';
 import { createReport, toggleUpvote } from '../api/reports.js';
+import PriorityBadge from '../components/PriorityBadge.jsx';
 
 // ── constants ───────────────────────────────────────────────────────────────
 const CATEGORIES = [
@@ -220,6 +221,7 @@ export default function NewReport() {
 
   // terminal screens
   const [successId,       setSuccessId]       = useState(null);  // report id after submit
+  const [aiApplied,       setAiApplied]       = useState(null);  // { category, priority } from the API
   const [duplicateState,  setDuplicateState]  = useState(null);  // { duplicateId, duplicate }
   const [upvoting,        setUpvoting]        = useState(false);
   const [upvoteError,     setUpvoteError]     = useState('');
@@ -327,6 +329,7 @@ export default function NewReport() {
       }
 
       setSuccessId(data.report.id);
+      setAiApplied(data.ai_applied || null);
     } catch (err) {
       const d = err.response?.data;
       // 409 duplicate: show the conflict screen instead of a generic error.
@@ -360,6 +363,7 @@ export default function NewReport() {
 
       const data = await createReport(fd);
       setSuccessId(data.report.id);
+      setAiApplied(data.ai_applied || null);
     } catch (err) {
       const d = err.response?.data;
       setServerError(d?.error || 'Could not submit your report. Please try again.');
@@ -392,6 +396,11 @@ export default function NewReport() {
 
   // ── terminal screens ──────────────────────────────────────────────────────
   if (successId) {
+    // What the AI changed, for the review card on the success screen.
+    const categoryChanged = !!aiApplied?.category && aiApplied.category !== category;
+    // Medium + unchanged category is the graceful-fallback result, so the
+    // card says "Priority:" rather than implying an AI decision.
+    const isFallback = aiApplied?.priority === 'medium' && !categoryChanged;
     return (
       <div className="wizard-terminal" role="main">
         <div className="wizard-terminal__card">
@@ -403,6 +412,20 @@ export default function NewReport() {
             Your report is live. The community can now see it, upvote it,
             and admins will track it to resolution.
           </p>
+          {aiApplied && (
+            <div className="wiz-ai-card" role="status">
+              <p className="wiz-ai-card__title">AI review</p>
+              <p className="wiz-ai-card__row">
+                {isFallback ? 'Priority:' : 'Priority set to'}
+                <PriorityBadge priority={aiApplied.priority} />
+              </p>
+              {categoryChanged && (
+                <p className="wiz-ai-card__row">
+                  Category changed from {category} to {aiApplied.category}
+                </p>
+              )}
+            </div>
+          )}
           <div className="wizard-terminal__actions">
             <Link to={`/reports/${successId}`} className="btn btn--primary btn--lg btn--icon">
               View your report <ArrowRight size={16} aria-hidden="true" />

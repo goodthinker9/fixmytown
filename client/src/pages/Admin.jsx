@@ -12,6 +12,7 @@ import SummaryCard from '../components/SummaryCard.jsx';
 import ReportFilters from '../components/ReportFilters.jsx';
 import Pagination from '../components/Pagination.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
+import PriorityBadge from '../components/PriorityBadge.jsx';
 import StatusModal from '../components/StatusModal.jsx';
 import Toast from '../components/Toast.jsx';
 import { ThumbsUp } from 'lucide-react';
@@ -274,6 +275,7 @@ export default function Admin() {
                     <th>Report</th>
                     <th>Category</th>
                     <th>Status</th>
+                    <th>Priority</th>
                     <th>
                       <ThumbsUp size={13} aria-label="Upvotes" />
                     </th>
@@ -289,6 +291,7 @@ export default function Admin() {
                       </td>
                       <td>{r.category}</td>
                       <td><StatusBadge status={r.status} /></td>
+                      <td><PriorityBadge priority={r.priority} /></td>
                       <td>{r.upvote_count}</td>
                       <td className="reports-table__date">
                         {new Date(r.created_at).toLocaleDateString()}

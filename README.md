@@ -68,6 +68,14 @@ FixMyTown turns that informal process into a shared, public record. A resident s
 - **Rate limiting** — a global ceiling plus tighter limits on auth, AI and report creation.
 - **Image processing** — uploads are decoded, re-oriented, stripped of metadata and converted to WebP before they reach storage.
 
+## How the AI helps
+
+- **Classification and priority at submit time.** When a report is created, Claude reads the title and description and returns a category and a priority (`low`, `medium` or `high`), and the priority is stored on the report.
+- **Duplicate detection within 200 m.** Before anything is saved, open reports of the same category nearby are compared with the new one, and the resident is offered the existing report instead of creating a second one.
+- **Admin weekly summary.** The admin dashboard turns the aggregate statistics into a plain-language briefing on demand.
+
+If the AI is unavailable the app keeps working: the category the resident picked and a `medium` priority are used, duplicate detection reports no match, and the weekly summary returns a clear error. Priority is shown as a badge on report cards, the report page and the admin table, and admins can sort the list by "Most urgent".
+
 ## AI features
 
 Claude is used for three narrow jobs, all in `server/src/utils/aiHelpers.js`. It never writes to the database, and it never has the final say on a report.
@@ -227,7 +235,7 @@ cd server
 npm test
 ```
 
-The suite has **48 tests** across two files (`src/tests/auth.test.js` and `src/tests/reports.test.js`), run with Jest and Supertest against the real Express app. Tests execute against a live PostgreSQL database (your `DATABASE_URL`), which is deliberate: it proves the SQL and constraints actually work rather than testing against a mock. Every run creates users prefixed with `jest_test_` and cleans them up in `afterAll`. Supabase Storage is mocked, so no images are uploaded during tests.
+The suite has **49 tests** across two files (`src/tests/auth.test.js` and `src/tests/reports.test.js`), run with Jest and Supertest against the real Express app. Tests execute against a live PostgreSQL database (your `DATABASE_URL`), which is deliberate: it proves the SQL and constraints actually work rather than testing against a mock. Every run creates users prefixed with `jest_test_` and cleans them up in `afterAll`. Supabase Storage is mocked, so no images are uploaded during tests.
 
 What is covered:
 

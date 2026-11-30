@@ -1,0 +1,19 @@
+/* Priority pill (AI-assigned). Same size and radius as .badge in styles.css,
+   with light fills so the three levels stay distinguishable without relying
+   on hue alone — the icon and the "… priority" text carry the meaning. */
+.pb-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1, 4px);
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radius-full, 999px);
+  border: 1px solid transparent;
+  font-size: var(--text-xs, 0.75rem);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.pb-badge--high   { background: #fee2e2; border-color: #fecaca; color: #b91c1c; }
+.pb-badge--medium { background: #fef3c7; border-color: #fde68a; color: #b45309; }
+.pb-badge--low    { background: #dcfce7; border-color: #bbf7d0; color: #15803d; }

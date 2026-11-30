@@ -4,7 +4,7 @@ A civic issue reporting platform where residents report broken water points, pow
 
 [![Live demo](https://img.shields.io/badge/Live%20demo-fixmytown--sigma.vercel.app-0f766e?style=for-the-badge)](https://fixmytown-sigma.vercel.app)
 
-![Node.js](https://img.shields.io/badge/Node.js-18+-339933?logo=node.js&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-22+-339933?logo=node.js&logoColor=white)
 ![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Supabase-4169E1?logo=postgresql&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-Database%20%26%20Storage-3FCF8E?logo=supabase&logoColor=white)
@@ -111,7 +111,7 @@ The client is a single-page app with no server of its own. The API holds every s
 | Maps | Leaflet + react-leaflet | OpenStreetMap tiles with no API key or billing, and marker clustering is unnecessary at this scale. |
 | Charts | Recharts | Small, declarative charts that fit the admin dashboard. |
 | Geocoding | OpenStreetMap Nominatim | Free address search, called directly from the browser with a debounced, rate-limit-respecting hook. |
-| Backend | Node.js 18 + Express 4 | Plain HTTP and middleware, easy to read and deploy anywhere. |
+| Backend | Node.js 22 + Express 4 | Plain HTTP and middleware, easy to read and deploy anywhere. |
 | Database | PostgreSQL on Supabase | Relational data with foreign keys, enums and transactions; Supabase provides a managed instance. |
 | Storage | Supabase Storage | Public image URLs next to a database that already lives in the same project. |
 | AI | Anthropic Claude (`claude-3-haiku` by default) | Cheap, fast structured output for classification and short prose summaries. |

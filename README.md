@@ -11,6 +11,8 @@ A civic issue reporting platform where residents report broken water points, pow
 ![Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-000000?logo=vercel&logoColor=white)
 ![Render](https://img.shields.io/badge/API%20on-Render-46E3B7?logo=render&logoColor=white)
 
+![CI](https://github.com/goodthinker9/fixmytown/actions/workflows/ci.yml/badge.svg)
+
 **Live demo:** https://fixmytown-sigma.vercel.app
 **API:** https://fixmytown-1.onrender.com
 

@@ -34,6 +34,9 @@ const createReportSchema = z.object({
     .number({ invalid_type_error: 'Longitude must be a number' })
     .min(-180, 'Longitude must be between -180 and 180')
     .max(180, 'Longitude must be between -180 and 180'),
+  // Multipart sends strings; JSON clients may send a real boolean. Declared
+  // here because validate() strips unknown keys from req.body.
+  force: z.union([z.boolean(), z.enum(['true', 'false'])]).optional(),
 });
 
 const listReportsSchema = z.object({

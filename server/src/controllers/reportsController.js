@@ -25,7 +25,7 @@ const asyncHandler   = require('../utils/asyncHandler');
 const withTransaction = require('../utils/withTransaction');
 const { processImage }             = require('../utils/processImage');
 const { uploadReportImage, deleteReportImage } = require('../utils/storage');
-const { classifyReport, detectDuplicate }      = require('../utils/aiHelpers');
+const { classifyReport, detectDuplicate, textSimilarity } = require('../utils/aiHelpers');
 
 // ── haversine ────────────────────────────────────────────────────────────────
 function haversineMetres(lat1, lon1, lat2, lon2) {
@@ -105,11 +105,12 @@ const createReport = asyncHandler(async (req, res, next) => {
       );
 
       if (confirmed.length) {
-        const { isDuplicate, matchId } = await detectDuplicate({
+        const shortlist = confirmed.slice(0, 5);
+        const { isDuplicate, matchId, aiUnavailable } = await detectDuplicate({
           title,
           description,
           category: finalCategory,
-          candidates: confirmed.slice(0, 5),
+          candidates: shortlist,
         });
 
         if (isDuplicate) {
@@ -120,6 +121,38 @@ const createReport = asyncHandler(async (req, res, next) => {
             image_url: match.image_url,
             status:    match.status,
           };
+          console.warn('[duplicate check] decided by: ai');
+        } else if (aiUnavailable) {
+          // Claude could not answer, so compare the text of the same confirmed
+          // candidates (same category, within 200 m). A matching title is
+          // strong evidence; a matching title+description can be slightly weaker.
+          const newTitle = String(title ?? '');
+          const newText  = `${title ?? ''} ${description ?? ''}`;
+          let best       = null;
+          let bestScore  = 0;
+
+          for (const candidate of shortlist) {
+            const candidateTitle = String(candidate.title ?? '');
+            const candidateText  = `${candidateTitle} ${candidate.description ?? ''}`;
+            const titleSim = textSimilarity(newTitle, candidateTitle);
+            const textSim  = textSimilarity(newText, candidateText);
+            const score    = Math.max(titleSim, textSim);
+
+            if ((titleSim >= 0.5 || textSim >= 0.4) && score > bestScore) {
+              best      = candidate;
+              bestScore = score;
+            }
+          }
+
+          if (best) {
+            duplicateCandidate = {
+              id:        best.id,
+              title:     best.title,
+              image_url: best.image_url,
+              status:    best.status,
+            };
+            console.warn('[duplicate check] decided by: text-fallback');
+          }
         }
       }
     } catch (err) {

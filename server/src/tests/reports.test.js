@@ -4,6 +4,7 @@ const app = require('../app');
 const { cleanupTestData, closePool } = require('./helpers/db');
 const { pool } = require('../config/db');
 const { deleteReportImage } = require('../utils/storage');
+const { textSimilarity } = require('../utils/aiHelpers');
 
 // The transaction helper is wrapped (not replaced) so one test can run the
 // transaction body against a client whose INSERT fails. Spying on pool.connect
@@ -525,5 +526,67 @@ describe('authRequired: user existence on writes, stateless on reads', () => {
 
     expect(res.status).toBe(200);
     expect(Array.isArray(res.body.reports)).toBe(true);
+  });
+});
+
+// ── Duplicate detection without AI (text-similarity fallback) ─────────────────
+describe('POST /api/reports — duplicate detection without AI', () => {
+  // Coordinates away from the other fixtures, so only these tests see each other.
+  const LAT = '-1.6550';
+  const LNG = '6.7050';
+
+  const submit = (fields = {}) => {
+    const form = {
+      title: 'Large pothole on the main road by the market',
+      description: 'A deep pothole in the tarmac that fills with water after rain',
+      category: 'roads',
+      latitude: LAT,
+      longitude: LNG,
+      ...fields,
+    };
+    const req = request(app)
+      .post('/api/reports')
+      .set('Authorization', `Bearer ${token}`);
+    for (const [key, value] of Object.entries(form)) req.field(key, value);
+    return req.attach('image', TEST_IMAGE, 'test.png');
+  };
+
+  it('textSimilarity scores identical titles 1 and unrelated titles below 0.2', () => {
+    expect(
+      textSimilarity('Broken street light on Market Road', 'Broken street light on Market Road')
+    ).toBe(1);
+    expect(
+      textSimilarity('Broken street light on Market Road', 'Rubbish piled behind the clinic')
+    ).toBeLessThan(0.2);
+  });
+
+  it('returns 409 with duplicate_of when title and description are very similar', async () => {
+    const first = await submit();
+    expect(first.status).toBe(201);
+
+    const second = await submit({
+      title: 'Large pothole on the main road near the market',
+      description: 'A deep pothole in the tarmac that fills with water after the rain',
+    });
+
+    expect(second.status).toBe(409);
+    expect(second.body.duplicate_of).toBe(first.body.report.id);
+  });
+
+  it('accepts the same similar report when force=true is sent', async () => {
+    const res = await submit({
+      title: 'Large pothole on the main road near the market',
+      description: 'A deep pothole in the tarmac that fills with water after the rain',
+      force: 'true',
+    });
+    expect(res.status).toBe(201);
+  });
+
+  it('accepts a different title at the same coordinates', async () => {
+    const res = await submit({
+      title: 'Street light flickering outside the primary school',
+      description: 'The lamp outside the primary school gate flickers all night long',
+    });
+    expect(res.status).toBe(201);
   });
 });

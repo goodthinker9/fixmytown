@@ -74,7 +74,7 @@ FixMyTown turns that informal process into a shared, public record. A resident s
 - **Duplicate detection within 200 m.** Before anything is saved, open reports of the same category nearby are compared with the new one, and the resident is offered the existing report instead of creating a second one.
 - **Admin weekly summary.** The admin dashboard turns the aggregate statistics into a plain-language briefing on demand.
 
-If the AI is unavailable the app keeps working: the category the resident picked and a `medium` priority are used, duplicate detection reports no match, and the weekly summary returns a clear error. Priority is shown as a badge on report cards, the report page and the admin table, and admins can sort the list by "Most urgent".
+If the AI is unavailable the app keeps working: the category the resident picked and a `medium` priority are used, duplicate detection falls back to comparing words, and the weekly summary returns a clear error. When Claude cannot be reached, duplicates are still caught with a text-similarity fallback: the new title, and the title plus description, are compared with each nearby candidate's own words, and a title overlap of 0.5 or a combined overlap of 0.4 counts as a duplicate. Priority is shown as a badge on report cards, the report page and the admin table, and admins can sort the list by "Most urgent".
 
 ## AI features
 
@@ -84,7 +84,7 @@ Claude is used for three narrow jobs, all in `server/src/utils/aiHelpers.js`. It
 2. **Duplicate detection.** Nearby open reports of the same category (within 200 m, from the last 30 days) are passed as candidates, and Claude decides whether the new report describes the same physical problem rather than merely the same category. A confirmed match produces a `409` with the existing report, and the client offers to upvote it or to submit anyway with `force=true`.
 3. **Weekly summary.** The admin endpoint sends aggregate statistics — totals, category and status breakdown, the eight-week trend and average resolution time — and asks for three or four short paragraphs of plain prose for a briefing email.
 
-**Graceful degradation.** `ANTHROPIC_API_KEY` is optional in the environment schema, and `getClient()` returns `null` when it is missing or still a placeholder. Classification then returns `{ category: null, priority: 'medium' }`, duplicate detection returns "no duplicate", and the summary endpoint responds `503` with a readable message. Every call also has a 10-second `AbortSignal` timeout and is wrapped in `try/catch`, so an outage, a bad key or a malformed response is logged and never blocks a report from being saved. The same fallback path is covered by a test.
+**Graceful degradation.** `ANTHROPIC_API_KEY` is optional in the environment schema, and `getClient()` returns `null` when it is missing or still a placeholder. Classification then returns `{ category: null, priority: 'medium' }`, duplicate detection falls back to comparing words, and the summary endpoint responds `503` with a readable message. Every call also has a 10-second `AbortSignal` timeout and is wrapped in `try/catch`, so an outage, a bad key or a malformed response is logged and never blocks a report from being saved. The same fallback path is covered by a test.
 
 ## Architecture
 
@@ -235,7 +235,7 @@ cd server
 npm test
 ```
 
-The suite has **49 tests** across two files (`src/tests/auth.test.js` and `src/tests/reports.test.js`), run with Jest and Supertest against the real Express app. Tests execute against a live PostgreSQL database (your `DATABASE_URL`), which is deliberate: it proves the SQL and constraints actually work rather than testing against a mock. Every run creates users prefixed with `jest_test_` and cleans them up in `afterAll`. Supabase Storage is mocked, so no images are uploaded during tests.
+The suite has **53 tests** across two files (`src/tests/auth.test.js` and `src/tests/reports.test.js`), run with Jest and Supertest against the real Express app. Tests execute against a live PostgreSQL database (your `DATABASE_URL`), which is deliberate: it proves the SQL and constraints actually work rather than testing against a mock. Every run creates users prefixed with `jest_test_` and cleans them up in `afterAll`. Supabase Storage is mocked, so no images are uploaded during tests.
 
 What is covered:
 

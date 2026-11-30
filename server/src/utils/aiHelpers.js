@@ -73,12 +73,50 @@ Report description: ${JSON.stringify(description)}`,
   }
 }
 
+// ── TEXT SIMILARITY (fallback when Claude is unavailable) ────────────────────
+// Words shorter than 3 characters and common English words carry no signal
+// about *what* the problem is, so they are dropped before comparing.
+const STOPWORDS = new Set([
+  'the', 'and', 'but', 'for', 'are', 'was', 'were', 'been', 'being', 'has', 'have', 'had',
+  'this', 'that', 'these', 'those', 'with', 'from', 'into', 'onto', 'over', 'under', 'near',
+  'they', 'them', 'their', 'there', 'here', 'when', 'where', 'which', 'who', 'whom', 'why',
+  'how', 'all', 'any', 'some', 'can', 'could', 'would', 'should', 'will', 'shall', 'may',
+  'might', 'must', 'not', 'yes', 'you', 'your', 'our', 'its', 'his', 'her', 'she', 'him',
+  'one', 'also', 'just', 'very', 'too', 'about', 'after', 'before', 'again', 'still',
+  'than', 'then', 'because', 'while', 'through', 'during', 'between', 'both', 'each', 'more',
+  'most', 'other', 'same', 'such', 'only', 'own', 'off', 'now', 'get', 'got',
+]);
+
+/** Meaningful words of a text: lowercase, punctuation stripped, stopwords removed. */
+function words(text) {
+  return new Set(
+    String(text ?? '')
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length >= 3 && !STOPWORDS.has(w))
+  );
+}
+
+/** Jaccard similarity (0-1) of the two texts' meaningful word sets. */
+function textSimilarity(a, b) {
+  const setA = words(a);
+  const setB = words(b);
+  const union = new Set([...setA, ...setB]);
+  if (union.size === 0) return 0;
+  let shared = 0;
+  for (const w of setA) if (setB.has(w)) shared += 1;
+  return shared / union.size;
+}
+
 // ── 2. DUPLICATE DETECTION ───────────────────────────────────────────────────
+// aiUnavailable tells the caller whether Claude actually answered: false means
+// "the AI looked and found no match", true means "the AI could not be asked"
+// (no client, error or timeout) and a text-similarity fallback is warranted.
 async function detectDuplicate({ title, description, category, candidates }) {
-  const fallback = { isDuplicate: false, matchId: null };
-  if (!candidates.length) return fallback;
+  if (!candidates.length) return { isDuplicate: false, matchId: null, aiUnavailable: false };
   const claude = getClient();
-  if (!claude) return fallback;
+  if (!claude) return { isDuplicate: false, matchId: null, aiUnavailable: true };
 
   const candidateList = candidates
     .map((c, i) => `${i + 1}. id:${c.id} — "${c.title}": ${c.description.slice(0, 120)}`)
@@ -117,12 +155,12 @@ ${candidateList}`,
 
     if (parsed.is_duplicate === true && typeof parsed.match_id === 'string') {
       const valid = candidates.some((c) => c.id === parsed.match_id);
-      if (valid) return { isDuplicate: true, matchId: parsed.match_id };
+      if (valid) return { isDuplicate: true, matchId: parsed.match_id, aiUnavailable: false };
     }
-    return fallback;
+    return { isDuplicate: false, matchId: null, aiUnavailable: false };
   } catch (err) {
     console.warn('[AI duplicate] failed:', err.message);
-    return fallback;
+    return { isDuplicate: false, matchId: null, aiUnavailable: true };
   }
 }
 
@@ -164,4 +202,4 @@ Stats:
   }
 }
 
-module.exports = { classifyReport, detectDuplicate, generateWeeklySummary };
+module.exports = { classifyReport, detectDuplicate, generateWeeklySummary, textSimilarity };

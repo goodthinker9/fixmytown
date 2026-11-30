@@ -20,7 +20,7 @@
     "verbose": true
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.12.0",

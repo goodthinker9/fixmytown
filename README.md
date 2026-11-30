@@ -155,7 +155,7 @@ All endpoints are under `/api`. "Auth" means a valid `Authorization: Bearer <tok
 
 ## Run it locally
 
-**Prerequisites:** Node.js 18 or newer, npm, a Supabase project (free tier is enough), and optionally an Anthropic API key for the AI features.
+**Prerequisites:** Node.js 22 or newer, npm, a Supabase project (free tier is enough), and optionally an Anthropic API key for the AI features.
 
 1. **Clone and install**
 

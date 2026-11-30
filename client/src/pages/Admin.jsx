@@ -53,6 +53,7 @@ export default function Admin() {
 
   // Weekly summary
   const [summary, setSummary] = useState('');
+  const [summarySource, setSummarySource] = useState(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [summaryError, setSummaryError] = useState('');
 
@@ -62,6 +63,7 @@ export default function Admin() {
     try {
       const data = await getWeeklySummary();
       setSummary(data.summary);
+      setSummarySource(data.source || null);
     } catch (err) {
       setSummaryError(err.response?.data?.error || 'Could not generate summary.');
     } finally {
@@ -235,6 +237,9 @@ export default function Admin() {
         {summaryError && <div className="alert alert--error">{summaryError}</div>}
         {summary && (
           <div className="summary-output">
+            <span className="summary-output__source">
+              {summarySource === 'ai' ? 'AI-written' : 'Auto-generated (rule-based)'}
+            </span>
             {summary.split('\n').filter(Boolean).map((p, i) => (
               <p key={i}>{p}</p>
             ))}

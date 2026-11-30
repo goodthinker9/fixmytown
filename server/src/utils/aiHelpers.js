@@ -1,5 +1,5 @@
 /**
- * aiHelpers.js — All Claude API calls.
+ * aiHelpers.js — All Claude API calls, plus their deterministic fallbacks.
  *
  * Changes (Backend-2):
  *   - Removed Promise.race timeout wrapper.
@@ -9,6 +9,12 @@
  *     leaving the underlying request running and consuming Anthropic quota.
  *   - AbortSignal.timeout() is built-in from Node 17.3+. We keep a manual
  *     AbortController fallback for older environments.
+ *
+ * Changes (rule-based mode):
+ *   - Every helper now reports which method decided: `source: 'ai' | 'rules'`
+ *     (classification, summary) or `source: 'ai' | 'text'` (duplicate check).
+ *   - When Claude is missing or fails, keyword rules classify the report and
+ *     fill a summary template, and word overlap decides duplicates.
  */
 const { getClient } = require('../config/claude');
 const env = require('../config/env');
@@ -32,9 +38,9 @@ const VALID_CATEGORIES = ['water', 'electricity', 'roads', 'garbage', 'safety', 
 const VALID_PRIORITIES = ['low', 'medium', 'high'];
 
 async function classifyReport({ title, description }) {
-  const fallback = { category: null, priority: 'medium' };
+  const useRules = () => ({ ...ruleBasedClassify({ title, description }), source: 'rules' });
   const claude = getClient();
-  if (!claude) return fallback;
+  if (!claude) return useRules();
 
   try {
     const response = await claude.messages.create({
@@ -66,10 +72,10 @@ Report description: ${JSON.stringify(description)}`,
 
     const category = VALID_CATEGORIES.includes(parsed.category) ? parsed.category : null;
     const priority = VALID_PRIORITIES.includes(parsed.priority) ? parsed.priority : 'medium';
-    return { category, priority };
+    return { category, priority, source: 'ai' };
   } catch (err) {
     console.warn('[AI classify] failed:', err.message);
-    return fallback;
+    return useRules();
   }
 }
 
@@ -109,14 +115,94 @@ function textSimilarity(a, b) {
   return shared / union.size;
 }
 
+// ── RULE-BASED CLASSIFICATION (fallback when Claude is unavailable) ──────────
+// Small, obvious keyword lists: the words residents actually use are a decent
+// signal for the five broad categories the app supports.
+const CATEGORY_KEYWORDS = {
+  water:       ['water', 'tap', 'pipe', 'leak', 'borehole', 'sewage', 'drain', 'flood'],
+  electricity: ['power', 'electric', 'wire', 'cable', 'transformer', 'street light', 'outage'],
+  roads:       ['road', 'pothole', 'bridge', 'junction', 'sign', 'pavement', 'footpath'],
+  garbage:     ['garbage', 'rubbish', 'trash', 'waste', 'dump', 'bin', 'litter'],
+  safety:      ['manhole', 'unsafe', 'danger', 'accident', 'fire', 'collapse', 'crime', 'school'],
+};
+
+const URGENT_KEYWORDS = [
+  'manhole', 'exposed wire', 'electrocution', 'fire', 'gas leak', 'collapse',
+  'accident', 'flood', 'sewage overflow', 'danger', 'children', 'school', 'hospital',
+];
+
+const MINOR_KEYWORDS = ['faded', 'minor', 'small', 'paint', 'cosmetic', 'sign'];
+
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** How many times `keyword` appears in `text` (whole word, case-insensitive). */
+function countKeyword(text, keyword) {
+  const re = new RegExp(`\\b${escapeRegExp(keyword)}\\b`, 'gi');
+  return (text.match(re) || []).length;
+}
+
+/**
+ * Deterministic classification used when Claude cannot answer.
+ * Keyword hits in the title count double; urgency words win over minor ones.
+ */
+function ruleBasedClassify({ title, description }) {
+  const titleText = String(title ?? '').toLowerCase();
+  const descText  = String(description ?? '').toLowerCase();
+  const fullText  = `${titleText} ${descText}`;
+
+  let category = null;
+  let bestHits = 0;
+  for (const [name, keywords] of Object.entries(CATEGORY_KEYWORDS)) {
+    let hits = 0;
+    for (const keyword of keywords) {
+      hits += countKeyword(titleText, keyword) * 2 + countKeyword(descText, keyword);
+    }
+    if (hits > bestHits) {
+      bestHits = hits;
+      category = name;
+    }
+  }
+
+  let priority = 'medium';
+  if (URGENT_KEYWORDS.some((keyword) => countKeyword(fullText, keyword) > 0)) {
+    priority = 'high';
+  } else if (MINOR_KEYWORDS.some((keyword) => countKeyword(fullText, keyword) > 0)) {
+    priority = 'low';
+  }
+
+  return { category, priority };
+}
+
 // ── 2. DUPLICATE DETECTION ───────────────────────────────────────────────────
-// aiUnavailable tells the caller whether Claude actually answered: false means
-// "the AI looked and found no match", true means "the AI could not be asked"
-// (no client, error or timeout) and a text-similarity fallback is warranted.
+/** Word-overlap duplicate check over the same confirmed nearby candidates. */
+function textDuplicate({ title, description, candidates }) {
+  const newTitle = String(title ?? '');
+  const newText  = `${title ?? ''} ${description ?? ''}`;
+  let matchId    = null;
+  let bestScore  = 0;
+
+  for (const candidate of candidates) {
+    const candidateTitle = String(candidate.title ?? '');
+    const candidateText  = `${candidateTitle} ${candidate.description ?? ''}`;
+    const titleSim = textSimilarity(newTitle, candidateTitle);
+    const textSim  = textSimilarity(newText, candidateText);
+    const score    = Math.max(titleSim, textSim);
+
+    if ((titleSim >= 0.5 || textSim >= 0.4) && score > bestScore) {
+      matchId  = candidate.id;
+      bestScore = score;
+    }
+  }
+
+  return { isDuplicate: Boolean(matchId), matchId, source: 'text' };
+}
+
 async function detectDuplicate({ title, description, category, candidates }) {
-  if (!candidates.length) return { isDuplicate: false, matchId: null, aiUnavailable: false };
+  if (!candidates.length) return { isDuplicate: false, matchId: null, source: 'ai' };
   const claude = getClient();
-  if (!claude) return { isDuplicate: false, matchId: null, aiUnavailable: true };
+  if (!claude) return textDuplicate({ title, description, candidates });
 
   const candidateList = candidates
     .map((c, i) => `${i + 1}. id:${c.id} — "${c.title}": ${c.description.slice(0, 120)}`)
@@ -155,19 +241,62 @@ ${candidateList}`,
 
     if (parsed.is_duplicate === true && typeof parsed.match_id === 'string') {
       const valid = candidates.some((c) => c.id === parsed.match_id);
-      if (valid) return { isDuplicate: true, matchId: parsed.match_id, aiUnavailable: false };
+      if (valid) return { isDuplicate: true, matchId: parsed.match_id, source: 'ai' };
     }
-    return { isDuplicate: false, matchId: null, aiUnavailable: false };
+    return { isDuplicate: false, matchId: null, source: 'ai' };
   } catch (err) {
     console.warn('[AI duplicate] failed:', err.message);
-    return { isDuplicate: false, matchId: null, aiUnavailable: true };
+    return textDuplicate({ title, description, candidates });
   }
 }
 
 // ── 3. WEEKLY SUMMARY ────────────────────────────────────────────────────────
+/** Three or four plain sentences built from the same stats Claude receives. */
+function ruleBasedSummary(stats) {
+  const s           = stats || {};
+  const total       = Number(s.total_reports) || 0;
+  const byCategory  = s.by_category || {};
+  const byStatus    = s.by_status || {};
+  const byWeek      = Array.isArray(s.by_week) ? s.by_week : [];
+  const resolved    = Number(byStatus.resolved) || 0;
+  const avgHours    = s.avg_hours_to_resolve;
+
+  if (total === 0) {
+    return 'No reports have been filed yet, so there is nothing to summarise this week. ' +
+      'Once residents start reporting issues, this summary will describe the totals, the busiest category and the recent trend.';
+  }
+
+  const sentences = [];
+  const rate = Math.round((resolved / total) * 100);
+  sentences.push(
+    `The town has ${total} report${total === 1 ? '' : 's'} on record, ` +
+    `${resolved} of which ${resolved === 1 ? 'is' : 'are'} resolved (${rate}%).`
+  );
+
+  const top = Object.entries(byCategory).sort((a, b) => b[1] - a[1])[0];
+  if (top && top[1] > 0) {
+    sentences.push(
+      `The busiest category is ${top[0]}, with ${top[1]} report${top[1] === 1 ? '' : 's'}.`
+    );
+  }
+
+  const lastWeek = byWeek[byWeek.length - 1];
+  if (lastWeek) {
+    sentences.push(
+      `The week starting ${lastWeek.week} brought ${lastWeek.count} new report${lastWeek.count === 1 ? '' : 's'}.`
+    );
+  }
+
+  if (typeof avgHours === 'number' && Number.isFinite(avgHours)) {
+    sentences.push(`Reports are resolved in ${avgHours} hours on average.`);
+  }
+
+  return sentences.join(' ');
+}
+
 async function generateWeeklySummary(stats) {
   const claude = getClient();
-  if (!claude) return null;
+  if (!claude) return { text: ruleBasedSummary(stats), source: 'rules' };
 
   const { total_reports, by_category, by_status, avg_hours_to_resolve, by_week } = stats;
   const lastWeekCount = by_week.at(-1)?.count ?? 0;
@@ -195,11 +324,20 @@ Stats:
       ],
     });
 
-    return response.content[0]?.text?.trim() ?? null;
+    const text = response.content[0]?.text?.trim();
+    if (!text) return { text: ruleBasedSummary(stats), source: 'rules' };
+    return { text, source: 'ai' };
   } catch (err) {
     console.warn('[AI summary] failed:', err.message);
-    return null;
+    return { text: ruleBasedSummary(stats), source: 'rules' };
   }
 }
 
-module.exports = { classifyReport, detectDuplicate, generateWeeklySummary, textSimilarity };
+module.exports = {
+  classifyReport,
+  detectDuplicate,
+  generateWeeklySummary,
+  ruleBasedClassify,
+  ruleBasedSummary,
+  textSimilarity,
+};

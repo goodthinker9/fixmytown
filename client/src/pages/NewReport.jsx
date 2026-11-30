@@ -414,7 +414,9 @@ export default function NewReport() {
           </p>
           {aiApplied && (
             <div className="wiz-ai-card" role="status">
-              <p className="wiz-ai-card__title">AI review</p>
+              <p className="wiz-ai-card__title">
+                {aiApplied.source === 'ai' ? 'AI review' : 'Smart review (rule-based)'}
+              </p>
               <p className="wiz-ai-card__row">
                 {isFallback ? 'Priority:' : 'Priority set to'}
                 <PriorityBadge priority={aiApplied.priority} />

@@ -70,11 +70,15 @@ FixMyTown turns that informal process into a shared, public record. A resident s
 
 ## How the AI helps
 
-- **Classification and priority at submit time.** When a report is created, Claude reads the title and description and returns a category and a priority (`low`, `medium` or `high`), and the priority is stored on the report.
-- **Duplicate detection within 200 m.** Before anything is saved, open reports of the same category nearby are compared with the new one, and the resident is offered the existing report instead of creating a second one.
-- **Admin weekly summary.** The admin dashboard turns the aggregate statistics into a plain-language briefing on demand.
+All three AI features have a deterministic fallback, so the app behaves the same whether or not the API key works. Every result also says which method produced it, so the UI can label it.
 
-If the AI is unavailable the app keeps working: the category the resident picked and a `medium` priority are used, duplicate detection falls back to comparing words, and the weekly summary returns a clear error. When Claude cannot be reached, duplicates are still caught with a text-similarity fallback: the new title, and the title plus description, are compared with each nearby candidate's own words, and a title overlap of 0.5 or a combined overlap of 0.4 counts as a duplicate. Priority is shown as a badge on report cards, the report page and the admin table, and admins can sort the list by "Most urgent".
+| Feature | With Claude | Without Claude (rule-based) |
+| --- | --- | --- |
+| Classification and priority at submit time | Claude reads the title and description and returns a category and a priority (`low`, `medium` or `high`). | Keyword rules score the five categories (a title hit counts double); urgent wording makes the report `high`, minor wording makes it `low`, otherwise `medium`. |
+| Duplicate detection within 200 m | Claude compares the new report with nearby open reports of the same category and names the matching one. | Word overlap (Jaccard similarity): a title overlap of 0.5, or a title-and-description overlap of 0.4, counts as a duplicate. |
+| Admin weekly summary | Claude turns the aggregate statistics into a plain-language briefing. | A three-to-four sentence template is filled in from the same statistics: totals, resolution rate, busiest category, most recent week and average resolution time. |
+
+The method is part of the response: `ai_applied.source` is `ai` or `rules`, the duplicate check reports `ai` or `text`, and the weekly summary returns its own `source`. The client labels the result accordingly ("AI review" versus "Smart review (rule-based)", and "AI-written" versus "Auto-generated (rule-based)"). **The live demo may run in rule-based mode** — the API key is optional and the deployment may not have credit, but nothing in the app stops working. Priority is shown as a badge on report cards, the report page and the admin table, and admins can sort the list by "Most urgent".
 
 ## AI features
 
@@ -84,7 +88,7 @@ Claude is used for three narrow jobs, all in `server/src/utils/aiHelpers.js`. It
 2. **Duplicate detection.** Nearby open reports of the same category (within 200 m, from the last 30 days) are passed as candidates, and Claude decides whether the new report describes the same physical problem rather than merely the same category. A confirmed match produces a `409` with the existing report, and the client offers to upvote it or to submit anyway with `force=true`.
 3. **Weekly summary.** The admin endpoint sends aggregate statistics — totals, category and status breakdown, the eight-week trend and average resolution time — and asks for three or four short paragraphs of plain prose for a briefing email.
 
-**Graceful degradation.** `ANTHROPIC_API_KEY` is optional in the environment schema, and `getClient()` returns `null` when it is missing or still a placeholder. Classification then returns `{ category: null, priority: 'medium' }`, duplicate detection falls back to comparing words, and the summary endpoint responds `503` with a readable message. Every call also has a 10-second `AbortSignal` timeout and is wrapped in `try/catch`, so an outage, a bad key or a malformed response is logged and never blocks a report from being saved. The same fallback path is covered by a test.
+**Graceful degradation.** `ANTHROPIC_API_KEY` is optional in the environment schema, and `getClient()` returns `null` when it is missing or still a placeholder. Classification then uses the keyword rules, duplicate detection compares word overlap, and the summary endpoint fills the template from the same statistics — all three report the method they used (`source`), so the client can label the result. Every call also has a 10-second `AbortSignal` timeout and is wrapped in `try/catch`, so an outage, a bad key or a malformed response is logged and never blocks a report from being saved. The fallback paths are covered by tests.
 
 ## Architecture
 
@@ -235,12 +239,13 @@ cd server
 npm test
 ```
 
-The suite has **53 tests** across two files (`src/tests/auth.test.js` and `src/tests/reports.test.js`), run with Jest and Supertest against the real Express app. Tests execute against a live PostgreSQL database (your `DATABASE_URL`), which is deliberate: it proves the SQL and constraints actually work rather than testing against a mock. Every run creates users prefixed with `jest_test_` and cleans them up in `afterAll`. Supabase Storage is mocked, so no images are uploaded during tests.
+The suite has **62 tests** across four files (`src/tests/auth.test.js`, `src/tests/reports.test.js`, `src/tests/aiRules.test.js` and `src/tests/admin.test.js`), run with Jest and Supertest against the real Express app. Tests execute against a live PostgreSQL database (your `DATABASE_URL`), which is deliberate: it proves the SQL and constraints actually work rather than testing against a mock. Every run creates users prefixed with `jest_test_` and cleans them up in `afterAll`. Supabase Storage is mocked, so no images are uploaded during tests.
 
 What is covered:
 
 - Auth: registration, duplicate email, password and email validation, login success and failure, protected routes, tampered tokens.
 - Reports: pagination and filters, category and sort validation, `ILIKE` wildcard escaping, required image, invalid file type, creation with status history, deletion rules (owner vs. other user), upvote toggling, and proximity search including `distance_km` and radius validation.
+- AI fallbacks: `textSimilarity`, keyword classification (including the manhole-near-a-school and faded-sign cases), the summary template, and an admin weekly summary served in rule-based mode.
 - Resilience: a report is still created when the AI key is missing or invalid, and `POST`/`DELETE` reject tokens whose user no longer exists while reads stay stateless.
 
 ## Deployment

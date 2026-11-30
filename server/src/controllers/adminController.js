@@ -109,7 +109,7 @@ const getStats = asyncHandler(async (req, res, _next) => {
 });
 
 // GET /api/admin/weekly-summary
-const getWeeklySummary = asyncHandler(async (req, res, next) => {
+const getWeeklySummary = asyncHandler(async (req, res) => {
   const [totalRes, categoryRes, statusRes, weekRes, avgRes] = await Promise.all([
     query('select count(*)::int as total from reports'),
     query('select category, count(*)::int as count from reports group by category'),
@@ -153,12 +153,11 @@ const getWeeklySummary = asyncHandler(async (req, res, next) => {
     avg_hours_to_resolve: avgRes.rows[0].avg_hours === null ? null : Number(avgRes.rows[0].avg_hours),
   };
 
-  const summary = await generateWeeklySummary(stats);
-  if (!summary) {
-    return next(new AppError('AI summary is unavailable right now. Please try again later.', 503));
-  }
+  // Rule-based mode fills the same summary from the statistics, so this route
+  // works with or without Claude. `source` says which method wrote it.
+  const { text: summary, source } = await generateWeeklySummary(stats);
 
-  res.json({ summary });
+  res.json({ summary, source });
 });
 
 // ── GET /api/admin/reports ──────────────────────────────────────────────────
